@@ -63,8 +63,8 @@ def preprocess(raw_signal, sampling_frequency_in_hz,
     sampling_frequency_in_hz -- float
         The sampling frequency of `raw_signals`.
 
-    time_resolution_in_sec -- int (default 1)
-        The time resolution of the output array.
+    time_resolution_in_sec -- float (default 1)
+        Duration of one window. It must span a whole number of samples.
 
     low_cut, high_cut -- float (default 1.)
         The minimum/maximum frequency for which to compute the power.
@@ -80,10 +80,20 @@ def preprocess(raw_signal, sampling_frequency_in_hz,
 
     """
 
-    # compute spectrogram
+    # CSV readers can represent even whole sampling rates as floats.
+    # Only the window length in samples needs to be an integer.
+    samples = float(sampling_frequency_in_hz) * time_resolution_in_sec
+    if not np.isfinite(samples) or sampling_frequency_in_hz <= 0 or samples < 1:
+        raise ValueError("Expected a positive sampling rate and window duration "
+                         "with at least one sample per window.")
+
+    nperseg = round(samples)
+    if not np.isclose(samples, nperseg, rtol=0, atol=1e-9):
+        raise ValueError("Each window must contain a whole number of samples.")
+
     frequencies, time, spectrogram = get_spectrogram(raw_signal,
                                                      fs       = sampling_frequency_in_hz,
-                                                     nperseg  = sampling_frequency_in_hz * time_resolution_in_sec,
+                                                     nperseg  = nperseg,
                                                      noverlap = 0)
 
     # exclude ill-determined frequencies
