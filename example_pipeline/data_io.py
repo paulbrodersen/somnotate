@@ -66,17 +66,22 @@ def check_dataframe(df, columns, column_to_dtype=None):
                 actual_dtype = str
             else:
                 actual_dtype = df[column].dtype
-            # print(expected_dtype, actual_dtype)
             if isinstance(expected_dtype, type):
-                if not actual_dtype == expected_dtype:
-                    wrong_types.append((column, actual_dtype, expected_dtype))
+                allowed = (expected_dtype,)
             elif isinstance(expected_dtype, Iterable):
-                if not actual_dtype in expected_dtype:
-                    wrong_types.append((column, actual_dtype, expected_dtype))
+                allowed = tuple(expected_dtype)
             else:
                 type_error_msg = "Values in column_to_dtype have to be either instances of type or an iterable thereof. Currently:"
-                type_error_msg += "\ntype(column_to_dtype[{}] = {})".format(column, type(column_to_type[column]))
+                type_error_msg += "\ntype(column_to_dtype[{}] = {})".format(column, type(expected_dtype))
                 raise TypeError(type_error_msg)
+
+            # Python's int and float can map to different NumPy widths.
+            if int in allowed and pandas.api.types.is_integer_dtype(actual_dtype):
+                continue
+            if float in allowed and pandas.api.types.is_float_dtype(actual_dtype):
+                continue
+            if actual_dtype not in allowed:
+                wrong_types.append((column, actual_dtype, expected_dtype))
 
         if wrong_types:
             error_msg = "The following columns have the wrong data type:"
